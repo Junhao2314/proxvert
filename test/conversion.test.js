@@ -23,6 +23,130 @@ test('preserves VLESS Reality and WebSocket parameters through share links', () 
   assert.deepEqual(roundTripped.tls, node.tls);
 });
 
+const providedShareLinkCases = [
+  {
+    name: 'Shadowsocks SIP002 escaped userinfo',
+    source: 'ss://2022-blake3-aes-128-gcm%3AGiApJ4%2BzoiwyBueGBjvepw%3D%3D@192.0.2.184:36641#ss-WACUS',
+    expected: {
+      tag: 'ss-WACUS',
+      type: 'shadowsocks',
+      server: '192.0.2.184',
+      server_port: 36641,
+      method: '2022-blake3-aes-128-gcm',
+      password: 'GiApJ4+zoiwyBueGBjvepw=='
+    }
+  },
+  {
+    name: 'Shadowsocks base64 userinfo',
+    source: 'ss://MjAyMi1ibGFrZTMtYWVzLTEyOC1nY206R2lBcEo0K3pvaXd5QnVlR0JqdmVwdz09@192.0.2.184:36641#ss-WACUS',
+    expected: {
+      tag: 'ss-WACUS',
+      type: 'shadowsocks',
+      server: '192.0.2.184',
+      server_port: 36641,
+      method: '2022-blake3-aes-128-gcm',
+      password: 'GiApJ4+zoiwyBueGBjvepw=='
+    }
+  },
+  {
+    name: 'Hysteria2 TLS params',
+    source: 'hy2://W5Vuxmj%2F%2FuDtTBQ8VuhPAR%3D%3D@192.0.2.184:17539/?sni=www.bing.com&alpn=h3&insecure=1#hy2-WACUS',
+    expected: {
+      tag: 'hy2-WACUS',
+      type: 'hysteria2',
+      server: '192.0.2.184',
+      server_port: 17539,
+      password: 'W5Vuxmj//uDtTBQ8VuhPAR==',
+      tls: {
+        enabled: true,
+        server_name: 'www.bing.com',
+        insecure: true
+      }
+    }
+  },
+  {
+    name: 'TUIC TLS params',
+    source: 'tuic://b466c906-bced-5ece-f92f-3b7f7489dc5b:pHzcOTeSw4RIJ19lyIfAYv%3D%3D@192.0.2.184:55287/?congestion_control=bbr&alpn=h3&sni=www.bing.com&insecure=1#tuic-WACUS',
+    expected: {
+      tag: 'tuic-WACUS',
+      type: 'tuic',
+      server: '192.0.2.184',
+      server_port: 55287,
+      uuid: 'b466c906-bced-5ece-f92f-3b7f7489dc5b',
+      password: 'pHzcOTeSw4RIJ19lyIfAYv==',
+      tls: {
+        enabled: true,
+        server_name: 'www.bing.com',
+        insecure: true,
+        alpn: ['h3']
+      },
+      congestion_control: 'bbr'
+    }
+  },
+  {
+    name: 'VLESS Reality',
+    source: 'vless://74bfb836-1d1b-383b-a549-e8dba9c878a4@192.0.2.184:51604?encryption=none&flow=xtls-rprx-vision&security=reality&sni=addons.mozilla.org&fp=chrome&pbk=6KtCJ_VDur0vB-J7ICgxbEF_mivdhiawvT5wSI3azXQ&sid=fff78afd8a316937#reality-WACUS',
+    expected: {
+      tag: 'reality-WACUS',
+      type: 'vless',
+      server: '192.0.2.184',
+      server_port: 51604,
+      uuid: '74bfb836-1d1b-383b-a549-e8dba9c878a4',
+      tls: {
+        enabled: true,
+        server_name: 'addons.mozilla.org',
+        insecure: false,
+        reality: {
+          enabled: true,
+          public_key: '6KtCJ_VDur0vB-J7ICgxbEF_mivdhiawvT5wSI3azXQ',
+          short_id: 'fff78afd8a316937'
+        },
+        utls: {
+          enabled: true,
+          fingerprint: 'chrome'
+        }
+      },
+      flow: 'xtls-rprx-vision'
+    }
+  },
+  {
+    name: 'AnyTLS Reality',
+    source: 'anytls://4U7Q0yE2XgIR8jFk7x07BR%3D%3D@192.0.2.184:56000/?security=reality&sni=addons.mozilla.org&fp=chrome&pbk=6KtCJ_VDur0vB-J7ICgxbEF_mivdhiawvT5wSI3azXQ&sid=fff78afd8a316937#anytls-WACUS',
+    expected: {
+      tag: 'anytls-WACUS',
+      type: 'anytls',
+      server: '192.0.2.184',
+      server_port: 56000,
+      password: '4U7Q0yE2XgIR8jFk7x07BR==',
+      tls: {
+        enabled: true,
+        server_name: 'addons.mozilla.org',
+        insecure: false,
+        reality: {
+          enabled: true,
+          public_key: '6KtCJ_VDur0vB-J7ICgxbEF_mivdhiawvT5wSI3azXQ',
+          short_id: 'fff78afd8a316937'
+        },
+        utls: {
+          enabled: true,
+          fingerprint: 'chrome'
+        }
+      }
+    }
+  }
+];
+
+for (const { name, source, expected } of providedShareLinkCases) {
+  test(`converts ${name} share links to bare sing-box outbound arrays and back`, () => {
+    const expectedArray = [expected];
+    const nodes = parseLinks(source);
+    assert.deepEqual(JSON.parse(serializeSingbox(nodes)), expectedArray);
+
+    const reparsed = parseLinks(serializeLinks(parseSingbox(JSON.stringify(expectedArray))));
+    assert.deepEqual(JSON.parse(serializeSingbox(reparsed)), expectedArray);
+  });
+}
+
 test('parses base64 subscriptions generated from multiple share links', () => {
   const nodes = parseLinks([
     'ss://YWVzLTI1Ni1nY206dW5kZWZpbmVk@example.com:8388#ss',
@@ -126,5 +250,5 @@ test('filters unsupported sing-box outbounds without failing serialization', () 
   const output = JSON.parse(serializeSingbox(nodes));
 
   assert.equal(nodes.length, 1);
-  assert.equal(output.outbounds[0].type, 'vless');
+  assert.equal(output[0].type, 'vless');
 });

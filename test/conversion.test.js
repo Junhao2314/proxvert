@@ -89,6 +89,7 @@ test('preserves VLESS Reality and WebSocket parameters through share links', () 
   assert.deepEqual(roundTripped.tls, node.tls);
 });
 
+// 以下分享链接及预期认证值为同格式随机样例，IP 属于文档保留网段；不可用于实际连接。
 const providedShareLinkCases = [
   {
     name: 'Shadowsocks SIP002 escaped userinfo',
